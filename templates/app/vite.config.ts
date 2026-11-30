@@ -57,21 +57,21 @@ const CELLO_KEYS = [
  * Void's Cloudflare-only `dist/client/.assetsignore` is removed: `cello
  * deploy` refuses it outright, and its entries need no replacement —
  * `wrangler.json` is cello's config surface (never an asset).
- * Last in the plugin list so its `closeBundle` runs after Void's emit; when
- * the SSR bundle hasn't closed yet it does nothing and the SSR close writes. */
+ * Void 1.12+ writes `dist/ssr/wrangler.json` in the post `buildApp` hook of
+ * its `enforce: "post"` output plugin, after every bundle has closed. This
+ * plugin is `enforce: "post"` too and last in the list, so its post
+ * `buildApp` runs after Void's. A missing file fails the build: without
+ * `dist/wrangler.json` there is nothing to deploy. */
 const emitCelloConfig = (): Plugin => ({
-  closeBundle() {
+  enforce: "post",
+  buildApp: {
+    order: "post",
+    handler() {
     const dist = path.resolve(APP_ROOT, "dist");
 
     rmSync(path.join(dist, "client", ".assetsignore"), { force: true });
 
     let emitted: string;
-
-    try {
-      emitted = readFileSync(path.join(dist, "ssr", "wrangler.json"), "utf-8");
-    } catch {
-      return;
-    }
 
     const ssr = JSON.parse(emitted) as Record<string, unknown>;
 
@@ -151,6 +151,7 @@ const emitCelloConfig = (): Plugin => ({
 
     config["vars"] = {};
     writeFileSync(path.join(dist, "wrangler.json"), `${JSON.stringify(config, null, 2)}\n`);
+    },
   },
   name: "cello-config",
 });
