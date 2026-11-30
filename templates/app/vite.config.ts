@@ -137,14 +137,20 @@ const emitCelloConfig = (): Plugin => ({
 
 export default defineConfig({
   build: {
-    // No sourcemaps in production builds. Vite's own default is already
+    // No sourcemaps for the worker/SSR build. Vite's own default is already
     // `false`, but @cloudflare/vite-plugin emits worker sourcemaps by
     // default (`getWorkerSourcemap` falls back to `true` unless Vite's
     // `build.sourcemap` or the Worker's `upload_source_maps` opts out) —
-    // this opts the worker/SSR environment out too. cello uploads all of
-    // dist/, so maps would ship to every deploy for no benefit.
+    // this opts the worker/SSR environment out.
     // https://vite.dev/config/build-options#build-sourcemap
     sourcemap: false,
+  },
+  environments: {
+    // Browser bundles get hidden maps (no `sourceMappingURL` comment).
+    // Outer's deploy moves every `*.map` out of the served upload and
+    // keeps it privately, to symbolicate browser errors in `app_errors`
+    // and the console; visitors can never download them.
+    client: { build: { sourcemap: "hidden" } },
   },
   plugins: [
     voidPlugin(),
@@ -190,6 +196,10 @@ export default defineConfig({
         // manifest.webmanifest is precached automatically (see
         // includeManifestIcons) and needs no pattern here.
         globPatterns: ["**/*.{js,css,png,svg,ico}"],
+        // The service worker gets no sourcemap (the plugin would follow the
+        // client's `sourcemap` setting and add a `sourceMappingURL`); only
+        // the app's own bundles need maps for error symbolication.
+        sourcemap: false,
       },
     }),
     emitCelloConfig(),
