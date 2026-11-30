@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -49,8 +49,11 @@ const CELLO_KEYS = [
  * `dist/client/.assetsignore` outright, so it is removed — its entries need
  * no replacement (`wrangler.json` is cello's config surface, never an
  * asset). D1's `migrations_dir` resolves back to the repo folder, like the
- * app template: the adapter rewrites it relative to `dist/server/`
- * (`../../db/migrations`), which is wrong relative to this deploy root.
+ * app template: Void 1.12+ passes the declared dir through verbatim
+ * (already relative to the site root), while older adapters rewrote it
+ * relative to `dist/server/` (`../../db/migrations`) — wrong relative to
+ * this deploy root. Prefer the verbatim dir when it points at a real
+ * folder, otherwise resolve it back against the deploy root.
  * A build with no server routes emits no Worker — the adapter leaves its
  * config next to the assets instead (`dist/client/wrangler.json`). That is
  * the shell's normal shape (and the `blog`/`landing` examples'): derive the
@@ -102,25 +105,46 @@ const emitCelloConfig = () => ({
 
       // D1 is keyed by name: every entry carries the repo's migrations
       // folder (`db/migrations`, where `void db generate` writes) so Outer,
-      // cello and `void db` agree. A missing value would mean Void's default
-      // `migrations`, which does not exist — fall back to the template
-      // convention.
+      // cello and `void db` agree. Prefer the verbatim dir when it points
+      // at a real folder under the site root (Void 1.12+ passes the
+      // declared dir through); otherwise resolve an adapter-relative dir
+      // back against the deploy root. A missing value would mean Void's
+      // default `migrations`, which does not exist — fall back to the
+      // template convention.
       if (Array.isArray(config["d1_databases"])) {
         for (const entry of config["d1_databases"]) {
           if (typeof entry === "object" && entry !== null) {
             const raw = entry["migrations_dir"];
             let dir = "db/migrations";
             if (typeof raw === "string" && raw) {
-              const rel = path.relative(dist, path.resolve(configDir, raw));
-              const posix = rel.split(path.sep).join("/");
+              // Canonical posix form first, so equivalent spellings
+              // (`./db/migrations`, `db/migrations/`) reach the verbatim
+              // branch; normalize keeps a leading `..`, which the guard rejects.
+              const posix = path.posix
+                .normalize(raw.split(path.sep).join("/"))
+                .replace(/^(\.\/)+/, "")
+                .replace(/\/+$/, "");
               const segments = posix.split("/");
-              if (
-                posix &&
+              const clean =
+                Boolean(posix) &&
                 !posix.startsWith("../") &&
                 posix !== ".." &&
-                segments.every((s) => s && s !== "." && s !== "..")
-              ) {
+                segments.every((s) => s && s !== "." && s !== "..");
+              const root = path.resolve(dist, "..");
+              if (clean && existsSync(path.join(root, posix))) {
                 dir = posix;
+              } else {
+                const rel = path.relative(dist, path.resolve(configDir, raw));
+                const relPosix = rel.split(path.sep).join("/");
+                const relSegments = relPosix.split("/");
+                if (
+                  relPosix &&
+                  !relPosix.startsWith("../") &&
+                  relPosix !== ".." &&
+                  relSegments.every((s) => s && s !== "." && s !== "..")
+                ) {
+                  dir = relPosix;
+                }
               }
             }
             entry["migrations_dir"] = dir;

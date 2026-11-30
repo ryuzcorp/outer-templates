@@ -79,8 +79,8 @@ and the fleet), never in `void.config.ts`.
 
 | Piece             | Version          |
 | ----------------- | ---------------- |
-| ilha / @ilha/void | ^0.16.0 / ^0.1.4 |
-| void              | ^1.1.12          |
+| ilha / @ilha/void | ^0.17.1 / ^0.1.9 |
+| void              | ^1.12.2          |
 | daisyUI           | ^5               |
 | effect            | ^4               |
 | vite              | ^8               |
