@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@ilha/void";
 import { ErrorBoundary, h } from "ilha";
 import type { View } from "ilha";
+import type { JSX } from "ilha/jsx-runtime";
 import type { IconNode } from "lucide";
 
 import { NAV } from "./_nav.ts";
@@ -29,8 +30,12 @@ export function BrandMark() {
 
 // Renders a Lucide icon node (plain data from `pages/_nav.ts`): the shared
 // 24px outline style — no fill, currentColor stroke, weight 2, round caps
-// and joins. Children pass straight through `h`, so every tag Lucide uses
-// (`path`, `circle`, `rect`, …) renders with its own attributes.
+// and joins. Children pass through `h`, so every tag Lucide uses (`path`,
+// `circle`, `rect`, …) renders with its own attributes. Lucide types the
+// tag as plain `string`, but every node is an SVG child: narrow to those
+// tags so the type-checked `h()` accepts it, and pass Lucide's own
+// attributes through with the matching props type.
+type IconChildTag = "circle" | "ellipse" | "g" | "line" | "path" | "polygon" | "polyline" | "rect";
 function LucideIcon({ icon, class: cls }: { icon: IconNode; class?: string }) {
   return (
     <svg
@@ -43,7 +48,10 @@ function LucideIcon({ icon, class: cls }: { icon: IconNode; class?: string }) {
       stroke-linejoin="round"
       class={cls ?? "h-5 w-5"}
     >
-      {icon.map(([tag, attrs], i) => h(tag, { ...attrs, key: i }))}
+      {icon.map(([tag, attrs], i) => {
+        const name = tag as IconChildTag;
+        return h(name, { ...attrs, key: i } as JSX.IntrinsicElements[typeof name]);
+      })}
     </svg>
   );
 }

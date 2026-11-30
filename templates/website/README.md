@@ -72,10 +72,10 @@ and the fleet), never in `void.config.ts`.
 | Piece               | Version |
 | ------------------- | ------- |
 | astro               | ^7      |
-| ilha                | ^0.16.0 |
-| @ilha/astro         | ^0.4.0  |
+| ilha                | ^0.17.1 |
+| @ilha/astro         | ^0.4.5  |
 | @astrojs/cloudflare | ^14     |
-| void                | ^1.2.1  |
+| void                | ^1.12.2 |
 | daisyUI             | ^5      |
 | effect              | ^4      |
 

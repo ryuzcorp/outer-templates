@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { voidIlha } from "@ilha/void/plugin";
@@ -99,12 +99,15 @@ const emitCelloConfig = (): Plugin => ({
 
     // D1 is keyed by name: every entry carries the repo's migrations folder
     // (`db/migrations`, where `void db generate` writes) so Outer, cello
-    // and `void db` agree. Void rewrites the declared dir relative to its
-    // own `dist/ssr/wrangler.json` (e.g. `../../db/migrations`), which is
-    // wrong relative to this deploy root and fails Outer's validation (no
-    // `.`/`..` segments), so resolve it back against the app root. A
-    // missing value would mean Void's default `migrations`, which does not
-    // exist — fall back to the template convention.
+    // and `void db` agree. Void 1.12+ passes the declared dir through
+    // verbatim, already relative to the app root; older Void rewrote it
+    // relative to its own `dist/ssr/wrangler.json` (e.g.
+    // `../../db/migrations`), which is wrong relative to this deploy root
+    // and fails Outer's validation (no `.`/`..` segments). Prefer the
+    // verbatim dir when it points at a real folder, otherwise resolve it
+    // back against the app root. A missing value would mean Void's default
+    // `migrations`, which does not exist — fall back to the template
+    // convention.
     if (Array.isArray(config["d1_databases"])) {
       for (const entry of config["d1_databases"]) {
         if (typeof entry === "object" && entry !== null) {
@@ -112,16 +115,27 @@ const emitCelloConfig = (): Plugin => ({
           const raw = record["migrations_dir"];
           let dir = "db/migrations";
           if (typeof raw === "string" && raw) {
-            const rel = path.relative(APP_ROOT, path.resolve(dist, "ssr", raw));
-            const posix = rel.split(path.sep).join("/");
+            const posix = raw.split(path.sep).join("/");
             const segments = posix.split("/");
-            if (
-              posix &&
+            const clean =
+              Boolean(posix) &&
               !posix.startsWith("../") &&
               posix !== ".." &&
-              segments.every((s) => s && s !== "." && s !== "..")
-            ) {
+              segments.every((s) => s && s !== "." && s !== "..");
+            if (clean && existsSync(path.join(APP_ROOT, posix))) {
               dir = posix;
+            } else {
+              const rel = path.relative(APP_ROOT, path.resolve(dist, "ssr", raw));
+              const relPosix = rel.split(path.sep).join("/");
+              const relSegments = relPosix.split("/");
+              if (
+                relPosix &&
+                !relPosix.startsWith("../") &&
+                relPosix !== ".." &&
+                relSegments.every((s) => s && s !== "." && s !== "..")
+              ) {
+                dir = relPosix;
+              }
             }
           }
           record["migrations_dir"] = dir;
@@ -137,14 +151,20 @@ const emitCelloConfig = (): Plugin => ({
 
 export default defineConfig({
   build: {
-    // No sourcemaps in production builds. Vite's own default is already
+    // No sourcemaps for the worker/SSR build. Vite's own default is already
     // `false`, but @cloudflare/vite-plugin emits worker sourcemaps by
     // default (`getWorkerSourcemap` falls back to `true` unless Vite's
     // `build.sourcemap` or the Worker's `upload_source_maps` opts out) —
-    // this opts the worker/SSR environment out too. cello uploads all of
-    // dist/, so maps would ship to every deploy for no benefit.
+    // this opts the worker/SSR environment out.
     // https://vite.dev/config/build-options#build-sourcemap
     sourcemap: false,
+  },
+  environments: {
+    // Browser bundles get hidden maps (no `sourceMappingURL` comment).
+    // Outer's deploy moves every `*.map` out of the served upload and
+    // keeps it privately, to symbolicate browser errors in `app_errors`
+    // and the console; visitors can never download them.
+    client: { build: { sourcemap: "hidden" } },
   },
   plugins: [
     voidPlugin(),
@@ -190,6 +210,10 @@ export default defineConfig({
         // manifest.webmanifest is precached automatically (see
         // includeManifestIcons) and needs no pattern here.
         globPatterns: ["**/*.{js,css,png,svg,ico}"],
+        // The service worker gets no sourcemap (the plugin would follow the
+        // client's `sourcemap` setting and add a `sourceMappingURL`); only
+        // the app's own bundles need maps for error symbolication.
+        sourcemap: false,
       },
     }),
     emitCelloConfig(),

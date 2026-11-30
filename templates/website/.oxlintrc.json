@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "jsPlugins": ["ilha/oxlint"],
-  "ignorePatterns": ["dist", ".void", ".wrangler", ".astro"],
+  "ignorePatterns": ["dist", ".cloudflare", ".void", ".wrangler", ".astro"],
   "rules": {
     "oxlint-plugin-ilha/function-in-atom": "error",
     "oxlint-plugin-ilha/no-conditional-primitive": "error",

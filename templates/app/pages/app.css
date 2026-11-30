@@ -3,14 +3,13 @@
   themes: false;
 }
 
-/* Brand theme, derived from Noite: the same calm neutral bases (near-white
+/* Brand theme (palette adapted from Noite): calm neutral bases (near-white
  * light, near-black dark), 0.5rem radii, 1px borders, depth 1, no noise,
  * and the `--menu-active-*` override below. The primary is the brand accent
  * from `brand.json` — a purplish-blue default, oklch(55% 0.2 275) ≈ #555de3:
  * the layout sets `--color-primary` from it on `.accent-scope`, so the
- * value here is only the pre-brand fallback. Secondary/accent keep Noite's
- * teal/indigo pairing, which sits well next to a purplish-blue primary;
- * info/success/warning/error are Noite's untouched. */
+ * value here is only the pre-brand fallback. Secondary/accent pair teal
+ * with indigo, which sits well next to a purplish-blue primary. */
 @plugin "daisyui/theme" {
   name: "light";
   default: true;
