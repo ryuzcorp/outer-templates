@@ -20,7 +20,7 @@
 // order). --example limits the run to named examples or combined cases
 // (repeatable). --keep leaves the temp dirs behind and prints their paths
 // for debugging.
-import { mkdtemp, mkdir, readdir, readFile, copyFile, lstat, stat } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, copyFile, lstat, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ApplyError, applyExamples } from "./apply-example.ts";
@@ -119,10 +119,17 @@ const COMBINED: { name: string; template: "app" | "website"; members: string[] }
 
 async function runBuild(workdir: string): Promise<CheckResult | null> {
   for (const cmd of [["bun", "install"], ["bun", "run", "check"], ["bun", "run", "build"]] as const) {
+    // Outer deploys from one build in a fresh worktree: clear what `check`
+    // built so the final build can't pass on a stale `dist/`.
+    if (cmd[2] === "build") await rm(path.join(workdir, "dist"), { recursive: true, force: true });
     const { exit, log } = await run([...cmd], workdir);
     if (exit !== 0) {
       return { name: "", ok: false, detail: `\`${cmd.join(" ")}\` failed in ${workdir}:\n${tail(log)}` };
     }
+  }
+  // A build that exits 0 without the deploy-root config is undeployable.
+  if (!(await stat(path.join(workdir, "dist", "wrangler.json")).catch(() => null))) {
+    return { name: "", ok: false, detail: `\`bun run build\` wrote no dist/wrangler.json in ${workdir}` };
   }
   return null;
 }

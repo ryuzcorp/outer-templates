@@ -57,100 +57,101 @@ const CELLO_KEYS = [
  * Void's Cloudflare-only `dist/client/.assetsignore` is removed: `cello
  * deploy` refuses it outright, and its entries need no replacement —
  * `wrangler.json` is cello's config surface (never an asset).
- * Last in the plugin list so its `closeBundle` runs after Void's emit; when
- * the SSR bundle hasn't closed yet it does nothing and the SSR close writes. */
+ * Void 1.12+ writes `dist/ssr/wrangler.json` in the post `buildApp` hook of
+ * its `enforce: "post"` output plugin, after every bundle has closed. This
+ * plugin is `enforce: "post"` too and last in the list, so its post
+ * `buildApp` runs after Void's. A missing file fails the build: without
+ * `dist/wrangler.json` there is nothing to deploy. */
 const emitCelloConfig = (): Plugin => ({
-  closeBundle() {
-    const dist = path.resolve(APP_ROOT, "dist");
+  enforce: "post",
+  buildApp: {
+    order: "post",
+    handler() {
+      const dist = path.resolve(APP_ROOT, "dist");
 
-    rmSync(path.join(dist, "client", ".assetsignore"), { force: true });
+      rmSync(path.join(dist, "client", ".assetsignore"), { force: true });
 
-    let emitted: string;
+      const emitted = readFileSync(path.join(dist, "ssr", "wrangler.json"), "utf-8");
 
-    try {
-      emitted = readFileSync(path.join(dist, "ssr", "wrangler.json"), "utf-8");
-    } catch {
-      return;
-    }
+      const ssr = JSON.parse(emitted) as Record<string, unknown>;
 
-    const ssr = JSON.parse(emitted) as Record<string, unknown>;
+      const ssrAssets =
+        typeof ssr["assets"] === "object" && ssr["assets"] !== null
+          ? (ssr["assets"] as Record<string, unknown>)
+          : {};
 
-    const ssrAssets =
-      typeof ssr["assets"] === "object" && ssr["assets"] !== null
-        ? (ssr["assets"] as Record<string, unknown>)
-        : {};
+      const ssrMain = typeof ssr["main"] === "string" && ssr["main"] ? ssr["main"] : "index.js";
 
-    const ssrMain = typeof ssr["main"] === "string" && ssr["main"] ? ssr["main"] : "index.js";
+      const config: Record<string, unknown> = {};
 
-    const config: Record<string, unknown> = {};
-
-    for (const key of CELLO_KEYS) {
-      if (key in ssr) {
-        config[key] = ssr[key];
-      }
-    }
-
-    config["main"] = `ssr/${ssrMain}`;
-    config["assets"] = {
-      ...ssrAssets,
-      directory: "client",
-      run_worker_first: true,
-    };
-
-    // D1 is keyed by name: every entry carries the repo's migrations folder
-    // (`db/migrations`, where `void db generate` writes) so Outer, cello
-    // and `void db` agree. Void 1.12+ passes the declared dir through
-    // verbatim, already relative to the app root; older Void rewrote it
-    // relative to its own `dist/ssr/wrangler.json` (e.g.
-    // `../../db/migrations`), which is wrong relative to this deploy root
-    // and fails Outer's validation (no `.`/`..` segments). Prefer the
-    // verbatim dir when it points at a real folder, otherwise resolve it
-    // back against the app root. A missing value would mean Void's default
-    // `migrations`, which does not exist — fall back to the template
-    // convention.
-    if (Array.isArray(config["d1_databases"])) {
-      for (const entry of config["d1_databases"]) {
-        if (typeof entry === "object" && entry !== null) {
-          const record = entry as Record<string, unknown>;
-          const raw = record["migrations_dir"];
-          let dir = "db/migrations";
-          if (typeof raw === "string" && raw) {
-            // Canonical posix form first, so equivalent spellings
-            // (`./db/migrations`, `db/migrations/`) reach the verbatim
-            // branch; normalize keeps a leading `..`, which the guard rejects.
-            const posix = path.posix
-              .normalize(raw.split(path.sep).join("/"))
-              .replace(/^(\.\/)+/, "")
-              .replace(/\/+$/, "");
-            const segments = posix.split("/");
-            const clean =
-              Boolean(posix) &&
-              !posix.startsWith("../") &&
-              posix !== ".." &&
-              segments.every((s) => s && s !== "." && s !== "..");
-            if (clean && existsSync(path.join(APP_ROOT, posix))) {
-              dir = posix;
-            } else {
-              const rel = path.relative(APP_ROOT, path.resolve(dist, "ssr", raw));
-              const relPosix = rel.split(path.sep).join("/");
-              const relSegments = relPosix.split("/");
-              if (
-                relPosix &&
-                !relPosix.startsWith("../") &&
-                relPosix !== ".." &&
-                relSegments.every((s) => s && s !== "." && s !== "..")
-              ) {
-                dir = relPosix;
-              }
-            }
-          }
-          record["migrations_dir"] = dir;
+      for (const key of CELLO_KEYS) {
+        if (key in ssr) {
+          config[key] = ssr[key];
         }
       }
-    }
 
-    config["vars"] = {};
-    writeFileSync(path.join(dist, "wrangler.json"), `${JSON.stringify(config, null, 2)}\n`);
+      config["main"] = `ssr/${ssrMain}`;
+      config["assets"] = {
+        ...ssrAssets,
+        directory: "client",
+        run_worker_first: true,
+      };
+
+      // D1 is keyed by name: every entry carries the repo's migrations folder
+      // (`db/migrations`, where `void db generate` writes) so Outer, cello
+      // and `void db` agree. Void 1.12+ passes the declared dir through
+      // verbatim, already relative to the app root; older Void rewrote it
+      // relative to its own `dist/ssr/wrangler.json` (e.g.
+      // `../../db/migrations`), which is wrong relative to this deploy root
+      // and fails Outer's validation (no `.`/`..` segments). Prefer the
+      // verbatim dir when it points at a real folder, otherwise resolve it
+      // back against the app root. A missing value would mean Void's default
+      // `migrations`, which does not exist — fall back to the template
+      // convention.
+      if (Array.isArray(config["d1_databases"])) {
+        for (const entry of config["d1_databases"]) {
+          if (typeof entry === "object" && entry !== null) {
+            const record = entry as Record<string, unknown>;
+            const raw = record["migrations_dir"];
+            let dir = "db/migrations";
+            if (typeof raw === "string" && raw) {
+              // Canonical posix form first, so equivalent spellings
+              // (`./db/migrations`, `db/migrations/`) reach the verbatim
+              // branch; normalize keeps a leading `..`, which the guard rejects.
+              const posix = path.posix
+                .normalize(raw.split(path.sep).join("/"))
+                .replace(/^(\.\/)+/, "")
+                .replace(/\/+$/, "");
+              const segments = posix.split("/");
+              const clean =
+                Boolean(posix) &&
+                !posix.startsWith("../") &&
+                posix !== ".." &&
+                segments.every((s) => s && s !== "." && s !== "..");
+              if (clean && existsSync(path.join(APP_ROOT, posix))) {
+                dir = posix;
+              } else {
+                const rel = path.relative(APP_ROOT, path.resolve(dist, "ssr", raw));
+                const relPosix = rel.split(path.sep).join("/");
+                const relSegments = relPosix.split("/");
+                if (
+                  relPosix &&
+                  !relPosix.startsWith("../") &&
+                  relPosix !== ".." &&
+                  relSegments.every((s) => s && s !== "." && s !== "..")
+                ) {
+                  dir = relPosix;
+                }
+              }
+            }
+            record["migrations_dir"] = dir;
+          }
+        }
+      }
+
+      config["vars"] = {};
+      writeFileSync(path.join(dist, "wrangler.json"), `${JSON.stringify(config, null, 2)}\n`);
+    },
   },
   name: "cello-config",
 });
