@@ -115,7 +115,13 @@ const emitCelloConfig = (): Plugin => ({
           const raw = record["migrations_dir"];
           let dir = "db/migrations";
           if (typeof raw === "string" && raw) {
-            const posix = raw.split(path.sep).join("/");
+            // Canonical posix form first, so equivalent spellings
+            // (`./db/migrations`, `db/migrations/`) reach the verbatim
+            // branch; normalize keeps a leading `..`, which the guard rejects.
+            const posix = path.posix
+              .normalize(raw.split(path.sep).join("/"))
+              .replace(/^(\.\/)+/, "")
+              .replace(/\/+$/, "");
             const segments = posix.split("/");
             const clean =
               Boolean(posix) &&
