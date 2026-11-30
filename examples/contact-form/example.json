@@ -1,0 +1,7 @@
+{
+  "name": "contact-form",
+  "title": "Contact form",
+  "summary": "Public contact form that saves to D1 and notifies the owner and collaborators, with validation and a thank-you state.",
+  "template": "app",
+  "nav": [{ "href": "/contact", "label": "Contact", "icon": "Mail" }]
+}
