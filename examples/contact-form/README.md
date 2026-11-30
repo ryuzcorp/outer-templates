@@ -12,7 +12,7 @@ The action inserts the message first — the D1 row is the record — then POSTs
 
 ## Customise
 
-- Change the fields and the validation messages in `pages/_contact.ts` — the rules, labels, and tests read from that one file.
+- Change the fields and validation messages in `pages/_contact.ts` (the rules and `MAX_…` limits), the visible labels in `pages/contact.tsx`, and the expected messages in `pages/_contact.test.tsx` — the tests pin the exact wording, so a message changed only in `_contact.ts` fails them.
 - Change the notify subject and text in `pages/contact.server.ts`; keep the subject to one line (the notify endpoint refuses control characters).
 - Style the thank-you state in `pages/contact.tsx`; it keys off the form's `wasSuccessful`.
 

@@ -37,17 +37,19 @@ declare global {
 // platform injects `OUTER_NOTIFY_URL` and `OUTER_NOTIFY_TOKEN` at every
 // deploy, so there is no key to store and no recipient to pass: Outer
 // emails whoever is subscribed. Best effort — the D1 row is the record, so
-// a failed notification never fails the submission. The name is flattened
-// to one line for the notify subject (which refuses control characters).
+// a failed or slow notification never fails the submission: the call gives
+// up after 5 s. The name is flattened to one line for the notify subject,
+// which refuses every control character (tabs included).
 async function notifyOwner(name: string, email: string, message: string): Promise<void> {
   const url = env.OUTER_NOTIFY_URL;
   const token = env.OUTER_NOTIFY_TOKEN;
   if (!url || !token) {
     return;
   }
-  const from = name.replace(/[\r\n]+/g, " ").trim() || "Someone";
+  const from = name.replace(/\p{Cc}+/gu, " ").trim() || "Someone";
   try {
     await fetch(url, {
+      signal: AbortSignal.timeout(5_000),
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
