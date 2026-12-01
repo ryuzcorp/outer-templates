@@ -53,5 +53,7 @@ export default defineConfig({
   },
   worker: {
     compatibility_date: "2026-09-01",
+    // request.signal fires on client disconnect only with this flag (workerd enables it by default only from 2026-11-17); SSE streams and long handlers need it to stop.
+    compatibility_flags: ["enable_request_signal"],
   },
 });
