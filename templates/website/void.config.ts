@@ -16,7 +16,8 @@ export default defineConfig({
     name: "outer-website",
     // `nodejs_als` is required for `void/*` runtime helpers in Astro
     // (https://void.cloud/integrations/frameworks/astro).
-    compatibility_flags: ["nodejs_als"],
+    // `enable_request_signal` fires request.signal on client disconnect (workerd enables it by default only from 2026-11-17); SSE streams and long handlers need it to stop.
+    compatibility_flags: ["nodejs_als", "enable_request_signal"],
     // Unknown paths serve the built 404 page (`src/pages/404.astro`) with a
     // real HTTP 404 instead of a plain "Not found" text answer.
     assets: { not_found_handling: "404-page" },
