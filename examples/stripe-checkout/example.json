@@ -1,0 +1,7 @@
+{
+  "name": "stripe-checkout",
+  "title": "Stripe checkout",
+  "summary": "One-product Stripe Checkout with a verified /webhooks/stripe endpoint that records paid orders in D1.",
+  "template": "app",
+  "nav": [{ "href": "/checkout", "label": "Checkout", "icon": "CreditCard" }]
+}
