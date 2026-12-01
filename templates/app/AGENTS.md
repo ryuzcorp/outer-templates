@@ -87,6 +87,12 @@ export const action = defineHandler(async (c) => {
 `422` with `{ errors: { field: "message" } }` fills the form's errors.
 `Link` from `@ilha/void` navigates without a reload (`prefetch` optional).
 
+## Head
+
+Page `title` is the short page name only (`Home`, `Settings`):
+`void.config.ts` already appends `| <app name>` through `titleTemplate`.
+Repeating the app name in a page title doubles it in the browser tab.
+
 ## daisyUI
 
 Use daisyUI components (https://daisyui.com/components/), not hand-rolled
