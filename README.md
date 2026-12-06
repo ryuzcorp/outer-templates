@@ -1,5 +1,7 @@
 # Outer templates
 
+> **Moved.** These templates are now the [VICE stack](https://vice.ryuz.eu): [`ryuzcorp/vice`](https://github.com/ryuzcorp/vice) (Void, Ilha, Cello, Effect, styled with StyleX + coatx). Outer creates new apps from it; this repository is archived and keeps the Tailwind + daisyUI history for apps created before the switch.
+
 The starters every [Outer](https://outer.now) project begins from. `create_app` copies one folder:
 
 | Template | Folder | For |
